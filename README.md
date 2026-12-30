@@ -2,7 +2,7 @@
 
 A small button on every window's title bar. Click it and the window goes to your other screen, just as it was.
 
-![The button next to minimize, on a light and on a colored title bar](docs/button.png)
+![The button, to the left of minimize](docs/button.png)
 
 - A maximized window stays maximized, a snapped half stays the same half, and a normal window keeps its size and place.
 - When you un-maximize it, it stays on the new screen.
