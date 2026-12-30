@@ -5,6 +5,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod admin;
 mod button;
 mod eye;
 #[allow(dead_code)]
@@ -336,11 +337,28 @@ fn main() {
             }
             Some("--startup-on") => return tray::set_startup(true),
             Some("--startup-off") => return tray::set_startup(false),
+            Some("--admin-on") => return admin::turn_on(std::env::args().nth(2)),
+            Some("--admin-off") => return admin::turn_off_from_outside(),
             _ => {}
         }
-        CreateMutexW(null(), 0, wide("Local\\ScreenHop").as_ptr());
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        if admin::hand_over() {
             return;
+        }
+        // One copy at a time. When modes are switched, the old one may need a moment to leave.
+        let mut tries = 0;
+        loop {
+            let m = CreateMutexW(null(), 0, wide("Local\\ScreenHop").as_ptr());
+            if !m.is_null() && GetLastError() != ERROR_ALREADY_EXISTS {
+                break;
+            }
+            if !m.is_null() {
+                CloseHandle(m);
+            }
+            tries += 1;
+            if tries > 15 {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
         }
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 

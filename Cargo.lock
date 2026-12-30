@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "screenhop"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "embed-resource",
  "windows-sys 0.101.0",

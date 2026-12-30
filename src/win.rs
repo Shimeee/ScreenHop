@@ -5,6 +5,7 @@ use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Dwm::*;
 use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Security::*;
 use windows_sys::Win32::System::LibraryLoader::*;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -87,21 +88,26 @@ pub fn class_name(hwnd: HWND) -> String {
     String::from_utf16_lossy(&b[..n.max(0) as usize])
 }
 
+unsafe fn elevated(process: HANDLE) -> Option<bool> {
+    let mut token = null_mut();
+    if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
+        return None;
+    }
+    let (mut e, mut n) = (TOKEN_ELEVATION { TokenIsElevated: 0 }, 0);
+    let ok = GetTokenInformation(token, TokenElevation, &mut e as *mut _ as _, 4, &mut n);
+    CloseHandle(token);
+    (ok != 0).then_some(e.TokenIsElevated != 0)
+}
+
+/// Is ScreenHop itself running as administrator?
+pub fn is_elevated() -> bool {
+    unsafe { elevated(GetCurrentProcess()) == Some(true) }
+}
+
 /// Windows run as administrator cannot be moved by a normal program.
 pub fn is_out_of_reach(hwnd: HWND) -> bool {
-    use windows_sys::Win32::Security::*;
-    unsafe fn elevated(process: HANDLE) -> Option<bool> {
-        let mut token = null_mut();
-        if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
-            return None;
-        }
-        let (mut e, mut n) = (TOKEN_ELEVATION { TokenIsElevated: 0 }, 0);
-        let ok = GetTokenInformation(token, TokenElevation, &mut e as *mut _ as _, 4, &mut n);
-        CloseHandle(token);
-        (ok != 0).then_some(e.TokenIsElevated != 0)
-    }
     unsafe {
-        if elevated(GetCurrentProcess()) == Some(true) {
+        if is_elevated() {
             return false;
         }
         let mut pid = 0;
